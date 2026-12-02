@@ -36,7 +36,7 @@ Import this repository with **Root Directory `app`**, framework **Next.js**, and
 
 Keep `FAUCET_PUBLIC_ENABLED=0` and leave `FAUCET_KEYPAIR` unset for the public deployment. Players need a wallet funded with devnet SOL and the app's devnet USDC. Local environment files and signing material are excluded from CLI uploads by `.vercelignore`.
 
-Vercel hosts the web app and its optional API route. Run the reference-price keeper separately as a persistent process; a frontend deployment does not host the keeper or redeploy the Solana program.
+Vercel hosts the web app and its optional API route. Run the reference-price keeper separately as a persistent process; a frontend deployment does not host the keeper or redeploy the Solana program. The currently deployed program already accepts the Solana VRF queue, so the base-layer scratch flow needs no program upgrade.
 
 ### Keep reference prices fresh
 
@@ -49,7 +49,7 @@ anchor build
 KEEPER_KEYPAIR=/absolute/path/to/authorized-keeper.json npm run keeper
 ```
 
-The repository pins Rust 1.89.0, Anchor Rust crates 1.1.2, and MagicBlock's Rust ER SDK 0.18.0. Use the compatible Anchor CLI 1.1.2 and Solana SBF build tools. Additional keeper settings are documented in `keeper/.env.example`; export them in your shell because the keeper does not load that file automatically. The keeper waits 30 seconds between full cycles, plus time spent quoting and submitting seven assets; the UI polls devnet every 15 seconds. Claims and treasury sales reject prices older than the House limit.
+The repository pins Rust 1.89.0, Anchor Rust crates 1.1.2, and MagicBlock's Rust SDK 0.18.0 for VRF and recovery of older delegated cards. Use the compatible Anchor CLI 1.1.2 and Solana SBF build tools. Additional keeper settings are documented in `keeper/.env.example`; export them in your shell because the keeper does not load that file automatically. The keeper waits 30 seconds between full cycles, plus time spent quoting and submitting seven assets; the UI polls devnet every 15 seconds. Claims and treasury sales reject prices older than the House limit.
 
 If a claim reports `StalePrice`, check that the authorized keeper is running. The deployed House currently allows a reference price to be at most one hour old. For immediate recovery, run `ONCE=1 npm run keeper` with the authorized keypair, then retry the claim. A one-time update expires again; host the keeper as a supervised process for the public app. The keeper refreshes an unchanged price before it reaches half the House's maximum age and continues after individual RPC failures.
 
@@ -84,7 +84,7 @@ npx tsx scripts/verify_receipt.ts <owner-address> <card-id> [er-rpc-url]
 
 For a completed game and the SDK integration points, see [MagicBlock integration and transaction proof](INTEGRATION.md).
 
-The app's **Verify this card** panel links the Solana buy/claim transactions and the MagicBlock ER scratch/callback/settlement transactions. It recomputes the payout using stored randomness and the saved prize table. This arithmetic check and the accepted callback transaction do not independently verify the oracle's cryptographic proof.
+The app's **Verify this card** panel links Solana buy/scratch, callback, and claim transactions for new cards, with ER history for older delegated cards. It recomputes the payout using stored randomness and the saved prize table. This arithmetic check and the accepted callback transaction do not independently verify the oracle's cryptographic proof.
 
 ## Deployment and project structure
 
@@ -103,4 +103,4 @@ House: [`6ueXccthuD73jY93851FVTztKBPAyv8UxwTzit9UKNc9`](https://explorer.solana.
 | `scripts`             | Setup, transaction checks, and card inspection                        |
 | `docs/PLAN.md`        | Architecture and development verification notes                       |
 
-Only the card is delegated. The house, inventory, pricing accounts, and token settlement remain on Solana. The internal program name stays `scratchers` to match the deployed program and IDL; the application brand is **1Scratch**.
+New cards stay on Solana. Only older cards purchased with the previous flow may be delegated; their recovery and settlement path remains supported. The house, inventory, pricing accounts, and token settlement remain on Solana. The internal program name stays `scratchers` to match the deployed program and IDL; the application brand is **1Scratch**.

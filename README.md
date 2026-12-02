@@ -6,7 +6,7 @@
 
 **1Scratch is a stock scratcher on Solana.** Choose a stock ticker, buy a $1 card using devnet USDC, and scratch to reveal three symbols. Three matching tickers mean a win. Claim your prize as devnet stock tokens, then hold them in your wallet or sell them to the devnet treasury.
 
-**MagicBlock VRF determines the prize. MagicBlock Ephemeral Rollups (ER) run the card's gameplay.** Check the actual [VRF callback on ER](https://explorer.solana.com/tx/2qry4Xuu5dZ6du3TunAP5hnSy1xy7XCGpseQ26BkiyrYsbG6U7DrVA7adPBdwX7d9jqxrZ1qnsah3MVCEF4HjdxE?cluster=custom&customUrl=https%3A%2F%2Fdevnet-as.magicblock.app%2F), [ER settlement](https://explorer.solana.com/tx/Nfbsie1wBnwUNmskNw3eTVE5aBcj6Y3KrQmLwm1Kn4r1ytLn1kcLMBfhGPofaiKLbQ8dTSquiTU2WCWLWsZiESa?cluster=custom&customUrl=https%3A%2F%2Fdevnet-as.magicblock.app%2F), and [wallet payout on Solana](https://explorer.solana.com/tx/4Z25qV2jP7m2RbQZ5ECsBVi9EJacyMWcQ7LQZXNDKx796drqGy6tDjN5Z2bcAQ3UYqBebRYbHE4z2dokbWZRd3BS?cluster=devnet).
+**MagicBlock VRF determines the prize on Solana devnet.** New cards buy and request randomness in one wallet transaction; no Ephemeral Rollup delegation or settlement is needed. A real 1x CRCLx win completed its [buy + VRF request](https://explorer.solana.com/tx/4kXunsjfM7ELDewiDuXpUj2pzbahuwJbsXKfptQ5ZtRzmTJnBgoYDARKobpa7RUYQpKdSRxEdoCbd3VrrF5qLKmN?cluster=devnet), [VRF callback](https://explorer.solana.com/tx/48C8bdcCda8LwfqdCjP9xhAYVN4P1gAWCdbo4TJT44eh9PZT2JHiBchZrv1izZR4exkuRHQhGNtbNQ2RWNkY8UGt?cluster=devnet), and [claim](https://explorer.solana.com/tx/5nNQMEkDe3pqgEyA4DS2gnAiWYhZd1f5XbV5g7712UbyZgmxFL4EKgdM9KoAF5b31sRkjCiXQR6rGrvumVK7a82B?cluster=devnet) entirely on Solana.
 
 ![1Scratch landing page with its sealed stock ticket](docs/images/1scratch.png)
 
@@ -16,7 +16,7 @@
 
 1. **Connect your wallet.** Open the game in a browser with Phantom or Solflare, using a wallet funded with devnet SOL and the app's devnet USDC.
 2. **Choose a stock ticker.** Every available ticker has the same entry cost and prize odds.
-3. **Buy and prepare the scratch.** Buy a sealed card for 1 mock devnet USDC, plus a separate network fee and SOL to fund new card/delegation accounts. Wallets without metadata for the mock mint may call the token “Unknown.” In a recent devnet buy, account funding was 0.00491036 SOL: 0.00320856 SOL for delegation accounts, which can be consumed by MagicBlock's session fee when the card is undelegated, and 0.0017018 SOL that remains locked in the card account. In the card dialog, choose **Start scratch** and confirm the separate MagicBlock scratch transaction in your wallet. Wait for the VRF draw to finish.
+3. **Buy and draw.** One wallet confirmation buys the card for 1 mock devnet USDC and requests MagicBlock VRF on Solana. Wallets without metadata for the mock mint may call the token “Unknown.” The card account locks about 0.00170 devnet SOL in rent; the base-layer VRF request costs about 0.00050 SOL, plus network fees. Wait for the VRF draw to finish.
 4. **Reveal your card.** Drag across the middle of the foil to uncover the tickers. The multiplier and prize appear after roughly 45% of the foil is cleared. **Reveal without scratching** is available once the draw is ready.
 5. **Match three.** Three copies of your chosen ticker signal a win. One or two matches do not pay a prize.
 6. **Claim, hold, or sell.** Claim winning tokens into your wallet, track their reference value in your portfolio, or sell them back to the devnet treasury.
@@ -43,13 +43,12 @@ Prizes are paid in devnet stock tokens. The configured winning-card chance is **
 
 | Component | What it does in 1Scratch |
 | --- | --- |
-| **MagicBlock VRF** | Supplies the randomness used to select a prize from the card's saved table. |
-| **MagicBlock ER** | Runs the delegated card's scratch request, VRF callback, and settlement request. |
-| **Solana** | Records the purchase, receives the committed result, and handles token claims and treasury sales. |
+| **MagicBlock VRF** | Supplies verified randomness from the base-layer queue to select a prize from the card's saved table. |
+| **Solana** | Records the purchase and VRF request in one transaction, receives the callback, and handles claims and treasury sales. |
 
-Buying delegates the card's state to ER. After the reveal, **commit and undelegate** returns it to Solana so the player can claim. Only the card is delegated; the house, prices, and token inventory remain on Solana.
+New cards stay on Solana throughout the game. Older cards that were already delegated can still finish through the legacy ER settlement path; their receipts remain available.
 
-The **Verify this card** panel links the transactions and checks the prize calculation. For a completed buy-to-sale journey, SDK usage, and callback authentication, see [the integration walkthrough](docs/INTEGRATION.md).
+The **Verify this card** panel links the transactions and checks the prize calculation. The [integration walkthrough](docs/INTEGRATION.md) records both the current base-layer flow and the earlier ER flow.
 
 ## A win becomes a holding
 

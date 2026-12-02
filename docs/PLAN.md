@@ -4,7 +4,13 @@
 > Solana RFS: **Entertainment Finance** — everyday spending × asset investing,
 > an experience people *return to* (even a money-back win keeps moving with the market).
 
-## Architecture
+> **Current flow (December 2026):** New cards stay on Solana. The buy and
+> base-layer MagicBlock VRF request share one wallet transaction; the callback
+> records the outcome on Solana, then the player claims there. No delegation or
+> ER settlement is needed. The rest of this document records the original ER
+> design and its historical devnet checks. See [the current integration](INTEGRATION.md#current-base-layer-game).
+
+## Original architecture (historical)
 
 ```
 BASE LAYER (Solana devnet)                EPHEMERAL ROLLUP (MagicBlock)

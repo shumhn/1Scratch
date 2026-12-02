@@ -2,11 +2,23 @@
 
 [Back to 1Scratch](../README.md) · [Development guide](DEVELOPMENT.md)
 
-This page explains where MagicBlock runs in 1Scratch and links a completed devnet game. The evidence snapshot records the verification date and scope for the completed game below.
+New cards use MagicBlock VRF directly on Solana. Older cards may still need the ER recovery path documented below.
 
-## A completed game
+## Current base-layer game
 
-This is the actual journey of **Card #12: a 1x TSLAx win**, rechecked against Solana and MagicBlock ER history on **November 27, 2026**.
+On December 2, 2026, **Card #55** completed the new path entirely on Solana devnet and paid a 1x CRCLx prize:
+
+| Step | Transaction |
+| --- | --- |
+| Buy CRCLx card and request VRF in one wallet confirmation | [Buy + scratch request](https://explorer.solana.com/tx/4kXunsjfM7ELDewiDuXpUj2pzbahuwJbsXKfptQ5ZtRzmTJnBgoYDARKobpa7RUYQpKdSRxEdoCbd3VrrF5qLKmN?cluster=devnet) |
+| Receive the authenticated VRF result (1x on this card) | [VRF callback](https://explorer.solana.com/tx/48C8bdcCda8LwfqdCjP9xhAYVN4P1gAWCdbo4TJT44eh9PZT2JHiBchZrv1izZR4exkuRHQhGNtbNQ2RWNkY8UGt?cluster=devnet) |
+| Claim the CRCLx tokens directly on Solana | [Claim](https://explorer.solana.com/tx/5nNQMEkDe3pqgEyA4DS2gnAiWYhZd1f5XbV5g7712UbyZgmxFL4EKgdM9KoAF5b31sRkjCiXQR6rGrvumVK7a82B?cluster=devnet) |
+
+The client selects MagicBlock's base-layer VRF queue. No card delegation, ER routing, or commit is involved. The same deployed game program already supported that queue, so this path required no program upgrade. Verify the receipt with `npx tsx scripts/verify_receipt.ts 2QrwExUdu93o8mSdfEh6kvbNLTbN1UnVRrfyjQsDSUPE 55`.
+
+## Earlier ER game
+
+The evidence snapshot below records **Card #12: a 1x TSLAx win**, rechecked against Solana and MagicBlock ER history on **November 27, 2026**. This is the legacy route for cards bought before the base-layer flow.
 
 | Step                                                      | Where it happened | Open the transaction                                                                                                                                                                                                      |
 | --------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -21,7 +33,7 @@ The claim transferred **0.00256352 devnet TSLAx** into the player's wallet. The 
 
 There is also a **2x TSLAx win on Card #11**: [VRF callback](https://explorer.solana.com/tx/5diYtoDJZurTtknxdZdYqJBQHpK1MNVcP5CukGPN4oqfHbzAoe6jQrnLtq5oxCGVJF9BroDGTBidFt3MQQnUSkqZ?cluster=custom&customUrl=https%3A%2F%2Fdevnet-as.magicblock.app%2F) → [payout transaction](https://explorer.solana.com/tx/2Qr5iudLwfvFNsYY5BJy21WGuRrgjXNzkjvVpPVZc1o87FpQPdP9RMxWHki5E95W5vtpnK2Tb9u7Kydw7XbojwAu?cluster=devnet).
 
-[View both card receipts and the checked on-chain data](DEVNET_EVIDENCE.json). ER links use the card's MagicBlock RPC as Solana Explorer's custom cluster.
+[View the earlier card receipts and checked on-chain data](DEVNET_EVIDENCE.json). ER links use the card's MagicBlock RPC as Solana Explorer's custom cluster. The live ER endpoint no longer returns Card #12's old transaction history, so the historical evidence snapshot remains the record of that path.
 
 ## What MagicBlock does
 
@@ -33,16 +45,16 @@ The table is saved with the card when it is bought. That means the card's prize 
 
 The [request above](https://explorer.solana.com/tx/45U9ihPYjS4PyZTNBNwF5RBNdyiJsgkZCuyP2SgWxueUrhLkCdTEfLBLPp29tB2QwrtV5h4maMAWZSh1SzVKknMS?cluster=custom&customUrl=https%3A%2F%2Fdevnet-as.magicblock.app%2F) invokes MagicBlock's VRF program, and the [callback above](https://explorer.solana.com/tx/2qry4Xuu5dZ6du3TunAP5hnSy1xy7XCGpseQ26BkiyrYsbG6U7DrVA7adPBdwX7d9jqxrZ1qnsah3MVCEF4HjdxE?cluster=custom&customUrl=https%3A%2F%2Fdevnet-as.magicblock.app%2F) calls the 1Scratch game program with the answer.
 
-### ER: where the scratch and reveal run
+### ER: recovery for older cards
 
-**ER means Ephemeral Rollup.** Think of it as the card's gameplay desk: the card's state temporarily runs in MagicBlock's execution environment while the scratch request and VRF answer are processed.
+**ER means Ephemeral Rollup.** Earlier cards temporarily ran their scratch request and VRF callback there. New cards stay on Solana.
 
 When the player finishes, the result is committed back and the card is returned to Solana. Buying, prize-token ownership, payouts, and treasury sales are recorded on Solana devnet.
 
 | Part of the journey | Job                                                                                       |
 | ------------------- | ----------------------------------------------------------------------------------------- |
 | **Solana**          | Records the purchase, holds prize inventory, transfers tokens, and handles treasury sales |
-| **MagicBlock ER**   | Runs the delegated card's scratch request, VRF callback, and settlement request           |
+| **MagicBlock ER**   | Supports scratch, callback, and settlement for already-delegated cards only             |
 | **MagicBlock VRF**  | Supplies the randomness used to choose the prize tier                                     |
 
 The app's **Verify this card** panel exposes the transactions and checks the payout calculation. The receipts and arithmetic check are inspectable evidence; the panel does not independently verify the oracle's cryptographic proof.
@@ -51,16 +63,17 @@ The app's **Verify this card** panel exposes the transactions and checks the pay
 
 | Integration | Source |
 | --- | --- |
-| MagicBlock ER and VRF SDK dependency | [Program dependencies](../programs/scratchers/Cargo.toml#L31) |
-| Delegate a purchased card | [`delegate_card`](../programs/scratchers/src/lib.rs#L171) |
-| Request randomness on ER | [`scratch`](../programs/scratchers/src/lib.rs#L189) |
+| MagicBlock VRF and legacy ER SDK dependency | [Program dependencies](../programs/scratchers/Cargo.toml) |
+| Request base-layer randomness | [Frontend game flow](../app/lib/game.ts) |
+| Legacy delegation | [`delegate_card`](../programs/scratchers/src/lib.rs) |
+| Request randomness | [`scratch`](../programs/scratchers/src/lib.rs) |
 | Record the VRF result | [`vrf_callback`](../programs/scratchers/src/lib.rs#L218) |
-| Commit and undelegate | [`settle_card`](../programs/scratchers/src/lib.rs#L254) |
+| Legacy commit and undelegate | [`settle_card`](../programs/scratchers/src/lib.rs) |
 | Authenticate the callback signer | [`VrfCallbackCtx`](../programs/scratchers/src/lib.rs#L494) |
-| Route gameplay to the card's ER | [MagicBlock router lookup](../app/lib/program.ts#L71) |
+| Route older cards to their ER | [MagicBlock router lookup](../app/lib/program.ts) |
 | Run the player's transactions | [Frontend game flow](../app/lib/game.ts) |
 
-Only the card's state is delegated. The program is deployed on Solana, and the house, reference prices, token inventory, claims, and treasury sales stay on Solana. VRF supplies the randomness; ER supplies the gameplay execution environment. VRF can also be used without ER; 1Scratch uses both.
+New cards stay on Solana. The legacy route remains so already-delegated cards can be completed. The house, reference prices, token inventory, claims, and treasury sales have always stayed on Solana.
 
 ## Why can the VRF identity show “Account does not exist”?
 
@@ -71,7 +84,7 @@ The actual VRF program is `Vrf1RNUjXmQGjmQrQLvJHs9SNkvDJEsRVFPkfSQUwGz`. The cal
 ## Recheck a receipt
 
 ```sh
-npx tsx scripts/verify_receipt.ts 2QrwExUdu93o8mSdfEh6kvbNLTbN1UnVRrfyjQsDSUPE 12
+npx tsx scripts/verify_receipt.ts 2QrwExUdu93o8mSdfEh6kvbNLTbN1UnVRrfyjQsDSUPE 55
 ```
 
-This read-only command checks the saved prize calculation and locates the Solana purchase/claim and ER request/callback/settlement history. It does not sign or send transactions. See [the development guide](DEVELOPMENT.md#checks-and-transaction-evidence) for the wider verification workflow.
+This read-only command checks the saved prize calculation and locates either Solana request/callback history or legacy ER history. It does not sign or send transactions. See [the development guide](DEVELOPMENT.md#checks-and-transaction-evidence) for the wider verification workflow.
