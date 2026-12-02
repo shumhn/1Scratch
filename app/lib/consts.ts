@@ -8,6 +8,11 @@ export const BASE_RPC =
   process.env.NEXT_PUBLIC_BASE_RPC ?? "https://rpc.magicblock.app/devnet";
 export const ROUTER = "https://devnet-router.magicblock.app/";
 
+/** MagicBlock VRF queue on Solana devnet. New cards never enter an ER. */
+export const BASE_QUEUE = new PublicKey(
+  "Cuj97ggrhhidhbu39TijNVqE74xvKJ69gDervRUXAxGh"
+);
+
 /** MagicBlock VRF queue that lives inside the ER (fee-exempt). */
 export const EPHEMERAL_QUEUE = new PublicKey(
   "5hBR571xnXppuCPveTrctfTU7tJLSN94nq7kv7FRK5Tc"

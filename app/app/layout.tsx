@@ -26,7 +26,7 @@ const mono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "1Scratch — Scratch. Match. Own.",
   description:
-    "The stock scratcher on Solana. Scratch, match three tickers, and claim devnet stock tokens. Powered by MagicBlock VRF and Ephemeral Rollups.",
+    "The stock scratcher on Solana. Scratch, match three tickers, and claim devnet stock tokens. Powered by MagicBlock VRF.",
 };
 
 export default function RootLayout({

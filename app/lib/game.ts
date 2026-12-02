@@ -1,5 +1,6 @@
 import { BN } from "@coral-xyz/anchor";
 import {
+  ComputeBudgetProgram,
   Connection,
   PublicKey,
   Transaction,
@@ -7,8 +8,10 @@ import {
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import {
   ASSETS,
+  BASE_QUEUE,
   EPHEMERAL_QUEUE,
   HOUSE,
+  PROGRAM_ID,
   PrizeAsset,
   USDC_MINT,
 } from "./consts";
@@ -41,6 +44,36 @@ export interface LiveCard {
   asset: PrizeAsset;
   data?: DecodedCard;
   buySignature?: string;
+  scratchSignature?: string;
+  /** Only cards bought by the older flow need ER routing and settlement. */
+  delegated?: boolean;
+  scratchRequested?: boolean;
+}
+
+/** Poll the signature: blockhash expiry can race a transaction that landed. */
+async function confirmPurchase(
+  base: Connection,
+  signature: string,
+  cardId: number,
+): Promise<void> {
+  for (let attempt = 0; attempt < 90; attempt++) {
+    try {
+      const status = (await base.getSignatureStatuses(
+        [signature],
+        { searchTransactionHistory: true },
+      )).value[0];
+      if (status?.err) throw new Error(`Card transaction failed: ${JSON.stringify(status.err)}`);
+      if (status?.confirmationStatus === "confirmed" ||
+          status?.confirmationStatus === "finalized") return;
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith("Card transaction failed:"))
+        throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
+  throw new Error(
+    `Card #${cardId} confirmation is uncertain. Check the card before buying again. Transaction: ${signature}`,
+  );
 }
 
 /** Recover a card from its public id after a reload or wallet reconnect. */
@@ -51,20 +84,24 @@ export async function loadCard(
 ): Promise<LiveCard> {
   if (!Number.isSafeInteger(id) || id < 0) throw new Error("Enter a valid card number");
   const pubkey = cardPda(owner, id);
-  const connection = (await isDelegated(pubkey)) ? await getErConnection(pubkey) : base;
+  const baseInfo = await base.getAccountInfo(pubkey);
+  const delegated = baseInfo
+    ? !baseInfo.owner.equals(PROGRAM_ID)
+    : await isDelegated(pubkey);
+  const connection = delegated ? await getErConnection(pubkey) : base;
   const data = await fetchCard(connection, pubkey);
   if (!data || !data.owner.equals(owner) || data.id.toNumber() !== id)
     throw new Error("Card not found for this wallet");
   const asset = ASSETS.find((a) => a.mint.equals(data.asset));
   if (!asset) throw new Error("Card asset is not in the current registry");
-  return { pubkey, id, asset, data };
+  return { pubkey, id, asset, data, delegated };
 }
 
 /**
- * Buy a card and delegate it to the ER in ONE transaction.
- * (buy_card inits the PDA earlier in the same tx, so delegation sees it.)
+ * Buy a card and request base-layer VRF in one atomic transaction. The card
+ * account exists by the time the scratch instruction runs in the same tx.
  */
-export async function buyAndDelegate(
+export async function buyAndRequestScratch(
   base: Connection,
   wallet: any,
   asset: PrizeAsset,
@@ -90,34 +127,46 @@ export async function buyAndDelegate(
     })
     .instruction();
 
-  const delegateIx = await program.methods
-    .delegateCard(new BN(cardId))
-    .accountsPartial({ owner, card })
+  const clientSeed = Math.floor(Math.random() * 256);
+  const scratchIx = await program.methods
+    .scratch(new BN(cardId), clientSeed)
+    .accountsPartial({ owner, card, oracleQueue: BASE_QUEUE })
     .instruction();
 
-  const tx = new Transaction().add(buyIx, delegateIx);
-  const { signature, blockhash, lastValidBlockHeight } =
+  const tx = new Transaction().add(
+    ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }),
+    buyIx,
+    scratchIx,
+  );
+  const { signature } =
     await wallet.sendTransaction(tx, base, onStage);
   onStage?.("confirming");
-  const confirmation = await base.confirmTransaction(
-    { signature, blockhash, lastValidBlockHeight },
-    "confirmed",
-  );
-  if (confirmation.value.err)
-    throw new Error(`Card transaction failed on devnet: ${JSON.stringify(confirmation.value.err)}`);
+  await confirmPurchase(base, signature, cardId);
 
-  return { pubkey: card, id: cardId, asset, buySignature: signature };
+  const data = await fetchCard(base, card).catch(() => null);
+  return {
+    pubkey: card,
+    id: cardId,
+    asset,
+    data: data ?? undefined,
+    buySignature: signature,
+    scratchSignature: signature,
+    delegated: false,
+    scratchRequested: true,
+  };
 }
 
-/** Fire the VRF scratch on the Ephemeral Rollup hosting this card. */
-export async function scratchOnEr(
+/** Retry a scratch on its original runtime after a VRF timeout. */
+export async function requestScratch(
+  base: Connection,
   wallet: any,
   live: LiveCard
-): Promise<{ signature: string; endpoint: string }> {
-  const er = await getErConnection(live.pubkey);
-  const program = getProgram(er, wallet);
-  const current = await fetchCard(er, live.pubkey);
-  if (!current) throw new Error("Card is not visible on its Ephemeral Rollup");
+): Promise<{ signature: string; endpoint?: string }> {
+  const delegated = live.delegated === false ? false : await isDelegated(live.pubkey);
+  const connection = delegated ? await getErConnection(live.pubkey) : base;
+  const program = getProgram(connection, wallet);
+  const current = await fetchCard(connection, live.pubkey);
+  if (!current) throw new Error("Card is not visible on its scratch runtime");
   const pending = cardStateName(current) === "randomnessRequested";
   const clientSeed = pending
     ? (current.randomness[8] + 1) % 256
@@ -127,21 +176,23 @@ export async function scratchOnEr(
     .accountsPartial({
       owner: wallet.publicKey as PublicKey,
       card: live.pubkey,
-      oracleQueue: EPHEMERAL_QUEUE,
+      oracleQueue: delegated ? EPHEMERAL_QUEUE : BASE_QUEUE,
     })
     .rpc();
-  return { signature: sig, endpoint: er.rpcEndpoint };
+  return { signature: sig, endpoint: delegated ? connection.rpcEndpoint : undefined };
 }
 
-/** Poll the ER until the VRF callback resolves the card (or timeout). */
+/** Poll the card's runtime until the VRF callback resolves (or timeout). */
 export async function waitForReveal(
+  base: Connection,
   live: LiveCard,
   timeoutMs = 95_000
 ): Promise<DecodedCard> {
-  const er = await getErConnection(live.pubkey);
+  const delegated = live.delegated ?? await isDelegated(live.pubkey);
+  const connection = delegated ? await getErConnection(live.pubkey) : base;
   const start = Date.now();
   for (;;) {
-    const card = await fetchCard(er, live.pubkey);
+    const card = await fetchCard(connection, live.pubkey).catch(() => null);
     if (card && cardStateName(card) === "revealed") return card;
     if (Date.now() - start > timeoutMs)
       throw new Error("VRF timed out — try again");
@@ -159,7 +210,8 @@ export async function settleAndClaim(
   const owner = wallet.publicKey as PublicKey;
   let settlementSignature: string | undefined;
   let endpoint: string | undefined;
-  if (await isDelegated(live.pubkey)) {
+  const delegated = live.delegated === false ? false : await isDelegated(live.pubkey);
+  if (delegated) {
     const er = await getErConnection(live.pubkey);
     endpoint = er.rpcEndpoint;
     const erProgram = getProgram(er, wallet);
@@ -170,10 +222,10 @@ export async function settleAndClaim(
       .rpc();
   }
 
-  // Wait until the router reports the card back on base.
+  // Legacy cards must return from the ER before claiming on Solana.
   const start = Date.now();
   for (;;) {
-    if (!(await isDelegated(live.pubkey))) {
+    if (!delegated || !(await isDelegated(live.pubkey))) {
       const card = await fetchCard(base, live.pubkey).catch(() => null);
       if (card && cardStateName(card) === "revealed") break;
     }

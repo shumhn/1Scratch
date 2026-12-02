@@ -19,6 +19,9 @@ export interface ErTrace {
 
 export interface BaseTrace {
   buySignature?: string;
+  delegatedPurchase?: boolean;
+  scratchSignature?: string;
+  callbackSignature?: string;
   claimSignature?: string;
 }
 
@@ -95,7 +98,7 @@ export async function findErTrace(endpoint: string, card: PublicKey): Promise<Er
   return trace;
 }
 
-/** Recover the buy/delegate and claim transactions from Solana devnet history. */
+/** Recover the card's Solana transactions, including base-layer VRF draws. */
 export async function findBaseTrace(base: Connection, card: PublicKey): Promise<BaseTrace> {
   const history = await base.getSignaturesForAddress(card, { limit: 40 });
   const trace: BaseTrace = {};
@@ -105,13 +108,18 @@ export async function findBaseTrace(base: Connection, card: PublicKey): Promise<
     if (!tx || tx.meta?.err) continue;
     const logs = tx.meta?.logMessages ?? [];
     if (!logs.some((line) => line.includes(`Program ${PROGRAM_ID.toBase58()} invoke`))) continue;
-    if (!trace.buySignature &&
-        logs.some((line) => line.includes("Instruction: BuyCard")) &&
-        logs.some((line) => line.includes("Instruction: DelegateCard")))
+    if (!trace.buySignature && logs.some((line) => line.includes("Instruction: BuyCard"))) {
       trace.buySignature = item.signature;
+      trace.delegatedPurchase = logs.some((line) => line.includes("Instruction: DelegateCard"));
+    }
+    if (!trace.scratchSignature && logs.some((line) => line.includes("Instruction: Scratch")))
+      trace.scratchSignature = item.signature;
+    if (!trace.callbackSignature && logs.some((line) => line.includes("Instruction: VrfCallback")))
+      trace.callbackSignature = item.signature;
     if (!trace.claimSignature && logs.some((line) => line.includes("Instruction: ClaimPayout")))
       trace.claimSignature = item.signature;
-    if (trace.buySignature && trace.claimSignature) break;
+    if (trace.buySignature && trace.claimSignature &&
+        (trace.delegatedPurchase || (trace.scratchSignature && trace.callbackSignature))) break;
   }
   return trace;
 }

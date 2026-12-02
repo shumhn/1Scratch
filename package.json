@@ -2,7 +2,7 @@
   "name": "stock-scratchers",
   "version": "0.1.0",
   "private": true,
-  "description": "VRF scratch cards that pay prizes in tokenized stocks & Solana assets \u2014 MagicBlock ER + VRF",
+  "description": "VRF scratch cards that pay prizes in tokenized stocks and Solana assets",
   "scripts": {
     "build": "anchor build",
     "dev:all": "node scripts/dev_all.mjs",
@@ -15,7 +15,6 @@
   },
   "dependencies": {
     "@coral-xyz/anchor": "0.32.1",
-    "@magicblock-labs/ephemeral-rollups-sdk": "0.18.0",
     "@solana/spl-token": "^0.4.9",
     "@solana/web3.js": "^1.98.0"
   },

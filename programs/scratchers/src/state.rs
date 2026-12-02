@@ -52,9 +52,9 @@ pub enum AssetKind {
 pub enum CardState {
     /// Bought on base layer, not yet scratched.
     Sealed,
-    /// VRF request fired on the ER, waiting for the oracle callback.
+    /// VRF request fired, waiting for the oracle callback.
     RandomnessRequested,
-    /// Callback landed; multiplier + prize are final. Ready to settle & claim.
+    /// Callback landed; multiplier + prize are final. Ready to claim.
     Revealed,
     /// Prize paid out. Terminal.
     Claimed,
@@ -132,11 +132,11 @@ impl Asset {
     }
 }
 
-/// One scratch card. Delegated to the ER for the scratch, committed back,
-/// settled on base. Small on purpose (well under the 10,240-byte commit cap).
+/// One scratch card. New cards remain on Solana; older cards may be delegated
+/// to an ER. The layout remains compatible with both paths.
 ///
-/// `card_price_usdc` + `tiers` are snapshotted from House at buy time because
-/// the VRF callback runs on the ER, where the base-layer House is unreadable.
+/// `card_price_usdc` + `tiers` are snapshotted from House at buy time so odds
+/// cannot change after purchase and legacy ER callbacks need no House read.
 #[account]
 pub struct Card {
     pub owner: Pubkey,

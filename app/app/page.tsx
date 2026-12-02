@@ -284,8 +284,8 @@ export default function Home() {
           <div>
             <h3>Luck you can look into.</h3>
             <p>
-              MagicBlock VRF draws the prize. Ephemeral Rollups run the scratch.
-              Solana records your token payout.
+              MagicBlock VRF draws the prize on Solana. Scratch to reveal it,
+              then claim your token payout.
             </p>
           </div>
           <a

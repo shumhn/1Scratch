@@ -88,9 +88,10 @@ export default function VerificationReceipt({
   const [traceError, setTraceError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const computed = outcome ? verifyCardOutcome(outcome) : null;
+  const legacyEr = !!receipt.erEndpoint || baseTrace.delegatedPurchase === true;
 
   useEffect(() => {
-    if (receipt.erEndpoint) return;
+    if (receipt.erEndpoint || baseTrace.delegatedPurchase !== true) return;
     let cancelled = false;
     getErConnection(card)
       .then((er) => {
@@ -105,7 +106,7 @@ export default function VerificationReceipt({
     return () => {
       cancelled = true;
     };
-  }, [card, receipt.erEndpoint, onEndpoint, outcome]);
+  }, [card, receipt.erEndpoint, baseTrace.delegatedPurchase, onEndpoint, outcome]);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -156,8 +157,9 @@ export default function VerificationReceipt({
             · devnet
           </p>
           <p className="text-muted-foreground">
-            Base transactions run on Solana; scratch and VRF callback run on
-            MagicBlock ER.
+            {legacyEr
+              ? "This older card used MagicBlock ER for its scratch and VRF callback."
+              : "Purchase, VRF scratch, callback, and claim run on Solana devnet."}
           </p>
           {receipt.erEndpoint && (
             <p className="break-all text-muted-foreground">
@@ -166,27 +168,33 @@ export default function VerificationReceipt({
           )}
           <div className="border-t border-border pt-2">
             <SignatureRow
-              label="Buy + delegate · Solana"
+              label={legacyEr ? "Buy + delegate · Solana" : "Buy + VRF request · Solana"}
               signature={baseTrace.buySignature ?? receipt.buySignature}
               base
             />
             <SignatureRow
-              label="Scratch request · ER"
-              signature={trace.scratchSignature ?? receipt.scratchSignature}
+              label={legacyEr ? "Scratch request · ER" : "Scratch request · Solana"}
+              signature={legacyEr
+                ? trace.scratchSignature ?? receipt.scratchSignature
+                : baseTrace.scratchSignature ?? receipt.scratchSignature}
+              base={!legacyEr}
               erEndpoint={receipt.erEndpoint}
             />
             <SignatureRow
-              label="VRF callback · ER"
-              signature={trace.callbackSignature ?? receipt.callbackSignature}
+              label={legacyEr ? "VRF callback · ER" : "VRF callback · Solana"}
+              signature={legacyEr
+                ? trace.callbackSignature ?? receipt.callbackSignature
+                : baseTrace.callbackSignature ?? receipt.callbackSignature}
+              base={!legacyEr}
               erEndpoint={receipt.erEndpoint}
             />
-            <SignatureRow
-              label="Settle · ER"
-              signature={
-                trace.settlementSignature ?? receipt.settlementSignature
-              }
-              erEndpoint={receipt.erEndpoint}
-            />
+            {legacyEr && (
+              <SignatureRow
+                label="Settle · ER"
+                signature={trace.settlementSignature ?? receipt.settlementSignature}
+                erEndpoint={receipt.erEndpoint}
+              />
+            )}
             <SignatureRow
               label="Claim · Solana"
               signature={baseTrace.claimSignature ?? receipt.claimSignature}
@@ -217,11 +225,13 @@ export default function VerificationReceipt({
             </div>
           )}
           <div className="border-t border-border pt-2 text-muted-foreground">
-            {trace.callbackSignature
-              ? "✓ Successful VrfCallback transaction found in ER history."
+            {(legacyEr ? trace.callbackSignature : baseTrace.callbackSignature)
+              ? `✓ Successful VrfCallback transaction found on ${legacyEr ? "ER" : "Solana"}.`
               : loading
-                ? "Checking ER transaction history…"
-                : "VRF callback transaction not found yet in this ER history."}
+                ? "Checking transaction history…"
+                : legacyEr
+                  ? "Older ER callback history is unavailable from this RPC; the saved result can still be checked above."
+                  : "VRF callback transaction not found yet."}
             {traceError && <p className="mt-1 text-amber-400">{traceError}</p>}
             <button
               type="button"
@@ -236,8 +246,8 @@ export default function VerificationReceipt({
             The calculation checks stored randomness against the on-chain card
             table. The callback transaction shows the program accepted a VRF
             response; this view does not independently verify the oracle&apos;s
-            cryptographic proof. ER links use this card&apos;s MagicBlock RPC as
-            the Explorer custom URL.
+            cryptographic proof. Legacy ER links use MagicBlock RPC as the
+            Explorer custom URL.
           </p>
         </div>
       )}

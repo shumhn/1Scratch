@@ -2,19 +2,17 @@
 //! and other Solana assets.
 //!
 //! Flow:
-//!   1. `buy_card`       (base)  — pay USDC, card is created sealed
-//!   2. `delegate_card`  (base)  — card PDA is delegated to the Ephemeral Rollup
-//!   3. `scratch`        (ER)    — fires a VRF request (ephemeral queue = no fee)
-//!   4. `vrf_callback`   (ER)    — oracle fulfills; multiplier + prize recorded
-//!   5. `settle_card`    (ER)    — commit + undelegate back to base layer
-//!   6. `claim_payout`   (base)  — prize valued at keeper price, paid in the
+//!   1. `buy_card` + `scratch` (base, one tx) — pay USDC and request VRF
+//!   2. `vrf_callback`   (base)  — oracle fulfills; multiplier + prize recorded
+//!   3. `claim_payout`   (base)  — prize valued at keeper price, paid in the
 //!                                 asset's SPL tokens from the house vault
+//! Legacy cards may still use `delegate_card` and `settle_card` on an ER.
 //!
 //! Design notes:
-//! - The prize table and paid price are snapshotted into the card at buy time:
-//!   the VRF callback runs on the ER and cannot read the base-layer House.
+//! - The prize table and paid price are snapshotted into the card at buy time.
+//!   This also keeps older delegated cards independent of the base-layer House.
 //! - The callback only records the outcome (no token CPIs) so it stays small
-//!   and reliable; all settlement happens in `claim_payout` on base layer.
+//!   and reliable; token transfers happen in `claim_payout` on base layer.
 
 use anchor_lang::prelude::*;
 use anchor_spl::{
@@ -155,7 +153,7 @@ pub mod scratchers {
         card.randomness = [0u8; 32];
         card.created_at = Clock::get()?.unix_timestamp;
         card.bump = ctx.bumps.card;
-        // Snapshot: the ER callback cannot read House on the base layer.
+        // Snapshot the odds before the draw; older ER cards cannot read House.
         card.card_price_usdc = house.card_price_usdc;
         card.tiers = house.tiers;
         card.tier_count = house.tier_count;
@@ -179,8 +177,8 @@ pub mod scratchers {
         Ok(())
     }
 
-    /// Scratch the card on the ER: fire a VRF request against the
-    /// (fee-exempt) delegated oracle queue.
+    /// Request VRF on Solana's base queue, or on the delegated queue for
+    /// older cards that were already moved to an ER.
     ///
     /// A pending request may be retried after a timeout. The pending seed and
     /// timestamp use the randomness field until the callback replaces it with
@@ -213,7 +211,7 @@ pub mod scratchers {
         Ok(())
     }
 
-    /// VRF oracle fulfillment (ER). First fulfillment wins; duplicate or late
+    /// VRF oracle fulfillment. First fulfillment wins; duplicate or late
     /// callbacks are no-ops so a card can never resolve twice.
     pub fn vrf_callback(
         ctx: Context<VrfCallbackCtx>,

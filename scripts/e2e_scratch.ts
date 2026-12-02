@@ -1,8 +1,7 @@
 /**
- * LIVE E2E on devnet: buy → delegate → VRF scratch (ER) → reveal →
- * settle (commit+undelegate) → claim payout (base).
+ * LIVE E2E on devnet: buy + request VRF → callback → claim payout.
  *
- * Proves the whole MagicBlock loop against real infrastructure.
+ * Proves the base-layer MagicBlock VRF flow against real infrastructure.
  *
  * Run: npx tsx scripts/e2e_scratch.ts [SYMBOL]   (default TSLAx)
  */
@@ -13,13 +12,12 @@ import { homedir } from "os";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import {
-  buyAndDelegate,
-  scratchOnEr,
+  buyAndRequestScratch,
   waitForReveal,
   settleAndClaim,
 } from "../app/lib/game";
 import { ASSETS, BASE_RPC } from "../app/lib/consts";
-import { isDelegated, formatMultiplier, fetchCard, cardStateName, getProgram, getErConnection } from "../app/lib/program";
+import { formatMultiplier, fetchCard, cardStateName, getProgram } from "../app/lib/program";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const payer = Keypair.fromSecretKey(
@@ -46,9 +44,11 @@ const wallet = {
   },
   sendTransaction: async (tx: Transaction, connection: Connection) => {
     tx.feePayer = payer.publicKey;
-    tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
+    const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
+    tx.recentBlockhash = blockhash;
     tx.sign(payer);
-    return connection.sendRawTransaction(tx.serialize());
+    const signature = await connection.sendRawTransaction(tx.serialize());
+    return { signature, blockhash, lastValidBlockHeight };
   },
 };
 
@@ -66,26 +66,16 @@ async function main() {
   const before = await tokenBalance();
   console.log(`\n🎰 E2E scratch — ${symbol} card, player ${payer.publicKey.toBase58()}`);
 
-  // 1. buy + delegate (base layer)
-  console.log("\n[1/5] buy_card + delegate_card (base layer, 1 tx)…");
-  const live = await buyAndDelegate(base, wallet, asset, payer.publicKey);
+  // 1. Buy and request randomness in a single base-layer transaction.
+  console.log("\n[1/3] buy_card + scratch / VRF request (Solana, 1 tx)…");
+  const live = await buyAndRequestScratch(base, wallet, asset, payer.publicKey);
   console.log("     card:", live.pubkey.toBase58(), "id:", live.id);
 
-  // 2. confirm delegation via the router
-  const delegated = await isDelegated(live.pubkey);
-  console.log("[2/5] router getDelegationStatus → isDelegated:", delegated);
-  if (!delegated) throw new Error("delegation not visible on router");
-
-  // 3. scratch on the ER (VRF request, ephemeral queue = free)
-  console.log("[3/5] scratch → VRF request on the Ephemeral Rollup…");
-  const scratchSig = await scratchOnEr(wallet, live);
-  console.log("     ER tx:", scratchSig.signature.slice(0, 24) + "…");
-
-  // 4. wait for the VRF oracle callback
-  console.log("[4/5] awaiting VRF callback…");
-  const revealed = await waitForReveal(live);
+  // 2. Wait for the Solana VRF callback.
+  console.log("[2/3] awaiting base-layer VRF callback…");
+  const revealed = await waitForReveal(base, live);
   const roll = Buffer.from(revealed.randomness).readUInt32LE(0) % 10_000_000;
-  const rawCard: any = await getProgram(await getErConnection(live.pubkey)).account.card.fetch(live.pubkey);
+  const rawCard: any = await getProgram(base).account.card.fetch(live.pubkey);
   let cumulative = 0;
   const expected = rawCard.tiers.slice(0, rawCard.tierCount).find((tier: any) => {
     cumulative += tier.weightPpm;
@@ -99,8 +89,8 @@ async function main() {
     `     ✅ REVEALED: ${formatMultiplier(mult)}  →  $${prize} of ${symbol}`
   );
 
-  // 5. settle (commit+undelegate) then claim on base
-  console.log("[5/5] settle (commit+undelegate) → claim_payout on base…");
+  // 3. Claim directly on Solana; no delegation or settlement step.
+  console.log("[3/3] claim_payout on Solana…");
   const claimSig = await settleAndClaim(base, wallet, live, (p) =>
     console.log("     phase:", p)
   );
@@ -115,7 +105,7 @@ async function main() {
     throw new Error("Blank card unexpectedly changed the player's token balance");
   console.log(`     verified roll ${roll}, token delta ${delta} base units, card claimed`);
 
-  console.log("\n🏆 E2E COMPLETE — MagicBlock ER + VRF full loop verified on devnet.\n");
+  console.log("\n🏆 E2E COMPLETE — base-layer MagicBlock VRF loop verified on devnet.\n");
 }
 
 main().catch((e) => {

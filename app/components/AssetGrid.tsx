@@ -5,7 +5,7 @@ import { ArrowUpRight, Check, Fingerprint, ShieldCheck } from "lucide-react";
 import { useConnection, useWallet } from "./Providers";
 import { ASSETS } from "@/lib/consts";
 import { getProgram } from "@/lib/program";
-import { buyAndDelegate, LiveCard } from "@/lib/game";
+import { buyAndRequestScratch, LiveCard } from "@/lib/game";
 import { fmtPrice, fmtUSD, relativeTime } from "@/lib/format";
 import { useHouse } from "@/lib/house";
 import TicketArtwork from "./TicketArtwork";
@@ -111,7 +111,7 @@ export default function AssetGrid({
     setError(null);
     try {
       onBought(
-        await buyAndDelegate(connection, wallet, asset, wallet.publicKey, setBuyStage),
+        await buyAndRequestScratch(connection, wallet, asset, wallet.publicKey, setBuyStage),
       );
     } catch (e: any) {
       setError(
@@ -213,9 +213,9 @@ export default function AssetGrid({
         <p className="purchase-caption">
           Phantom may label the devnet USDC card charge “Unknown”.
           <br />
-          About 0.00491 devnet SOL funds card and delegation accounts; the network fee is separate.
+          About 0.00170 devnet SOL funds the card account. The base-layer VRF request costs about 0.00050 SOL; network fees are separate.
           <br />
-          The delegation deposit may be spent as a session fee. About 0.00170 SOL remains locked in the card account.
+          Your wallet confirms the card purchase and VRF request together. Card-account rent stays locked until the card can be closed.
         </p>
         <a href="#odds" className="purchase-odds-link">
           View the prize odds <ArrowUpRight size={13} aria-hidden="true" />

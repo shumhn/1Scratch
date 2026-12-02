@@ -5,7 +5,7 @@ import { useConnection, useWallet } from "./Providers";
 import {
   GamePhase,
   LiveCard,
-  scratchOnEr,
+  requestScratch,
   settleAndClaim,
   waitForReveal,
 } from "@/lib/game";
@@ -52,7 +52,7 @@ export default function ScratchModal({
       ? "scratch_ready"
       : state === "claimed"
         ? "claimed"
-        : state === "randomnessRequested"
+        : state === "randomnessRequested" || live.scratchRequested
           ? "awaiting_vrf"
           : "ready";
   });
@@ -88,8 +88,9 @@ export default function ScratchModal({
     recordReceipt({
       ...readReceipt(live.pubkey),
       ...(live.buySignature ? { buySignature: live.buySignature } : {}),
+      ...(live.scratchSignature ? { scratchSignature: live.scratchSignature } : {}),
     });
-  }, [live.pubkey, live.buySignature, recordReceipt]);
+  }, [live.pubkey, live.buySignature, live.scratchSignature, recordReceipt]);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
@@ -147,14 +148,10 @@ export default function ScratchModal({
   }, []);
 
   useEffect(() => {
-    if (
-      phase !== "awaiting_vrf" ||
-      !live.data ||
-      cardStateName(live.data) !== "randomnessRequested"
-    )
+    if (phase !== "awaiting_vrf")
       return;
     let cancelled = false;
-    waitForReveal(live)
+    waitForReveal(connection, live)
       .then((card) => {
         if (cancelled) return;
         setOutcome(card);
@@ -238,13 +235,13 @@ export default function ScratchModal({
       setError(null);
       setFailedAction(null);
       setPhase("scratching");
-      const scratch = await scratchOnEr(wallet, live);
+      const scratch = await requestScratch(connection, wallet, live);
       recordReceipt({
         scratchSignature: scratch.signature,
-        erEndpoint: scratch.endpoint,
+        ...(scratch.endpoint ? { erEndpoint: scratch.endpoint } : {}),
       });
       setPhase("awaiting_vrf");
-      const revealed = await waitForReveal(live);
+      const revealed = await waitForReveal(connection, live);
       setOutcome(revealed);
       setPhase("scratch_ready");
     } catch (e: any) {
@@ -383,9 +380,9 @@ export default function ScratchModal({
           style={{ width: CARD_CSS_WIDTH }}
         >
           {phase === "ready"
-            ? `Confirm the scratch in your wallet first. Then uncover three tickers; three ${live.asset.symbol} symbols win.`
+            ? `Confirm the scratch in your wallet. Then uncover three tickers; three ${live.asset.symbol} symbols win.`
             : phase === "scratching"
-              ? "Confirm the scratch in your wallet. The foil will be ready when the draw finishes."
+              ? "Confirm the VRF request in your wallet. The foil will be ready when the draw finishes."
               : phase === "awaiting_vrf"
                 ? "Your draw is being prepared. The foil is yours to scratch in a moment."
                 : phase === "scratch_ready"
