@@ -16,8 +16,9 @@ async function main() {
   const result = verifyCardOutcome(data);
   if (!result?.matches) throw new Error("Card prize does not match saved randomness and tiers");
   const baseTrace = await findBaseTrace(base, card);
-  if (!baseTrace.buySignature || !baseTrace.claimSignature)
-    throw new Error("Buy or claim transaction missing from Solana history");
+  if (!baseTrace.buySignature ||
+      (result.expectedPrizeUsdE6 !== "0" && !baseTrace.claimSignature))
+    throw new Error("Required buy or winning-card claim missing from Solana history");
   const legacyEr = baseTrace.delegatedPurchase === true;
   const trace = legacyEr ? await findErTrace(endpoint, card) : baseTrace;
   if (!trace.scratchSignature || !trace.callbackSignature)

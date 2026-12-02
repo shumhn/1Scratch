@@ -19,7 +19,7 @@
 3. **Buy and draw.** One wallet confirmation buys the card for 1 mock devnet USDC and requests MagicBlock VRF on Solana. Wallets without metadata for the mock mint may call the token “Unknown.” The card account locks about 0.00170 devnet SOL in rent; the base-layer VRF request costs about 0.00050 SOL, plus network fees. Wait for the VRF draw to finish.
 4. **Reveal your card.** Drag across the middle of the foil to uncover the tickers. The multiplier and prize appear after roughly 45% of the foil is cleared. **Reveal without scratching** is available once the draw is ready.
 5. **Match three.** Three copies of your chosen ticker signal a win. One or two matches do not pay a prize.
-6. **Claim, hold, or sell.** Claim winning tokens into your wallet, track their reference value in your portfolio, or sell them back to the devnet treasury.
+6. **Claim, hold, or sell.** Claim winning tokens into your wallet, track their reference value in your portfolio, or sell them back to the devnet treasury. If the card has no prize, just close it; there is no finish transaction or extra network fee.
 
 VRF selects the prize tier, and the app displays matching or nonmatching symbols for that result. The three symbols are not independent draws, and scratching technique does not change the prize. You can also resume an unfinished card and inspect its transaction receipt.
 

@@ -253,6 +253,7 @@ export default function ScratchModal({
   };
 
   const claim = async () => {
+    if (!outcome || outcome.prizeUsdE6.toNumber() === 0) return;
     try {
       setError(null);
       setFailedAction(null);
@@ -280,6 +281,7 @@ export default function ScratchModal({
   const multiplier = outcome?.multiplierBps ?? null;
   const style = multiplier != null ? tierStyle(multiplier) : null;
   const prizeUsd = outcome ? outcome.prizeUsdE6.toNumber() / 1e6 : null;
+  const isBlank = outcome?.prizeUsdE6.toNumber() === 0;
   const otherSymbols = ASSETS.filter((a) => a.kind === live.asset.kind)
     .map((a) => a.symbol)
     .filter((s) => s !== live.asset.symbol);
@@ -442,7 +444,7 @@ export default function ScratchModal({
                           No prize
                         </div>
                         <div className="mt-1 text-sm text-muted-foreground">
-                          No three {live.asset.symbol} match this time.
+                          No three {live.asset.symbol} match this time. Close the card without another wallet transaction.
                         </div>
                       </>
                     )}
@@ -531,10 +533,8 @@ export default function ScratchModal({
             </div>
           )}
           {phase === "revealed" && (
-            <button onClick={claim} className="button-primary w-full">
-              {outcome && outcome.prizeUsdE6.toNumber() > 0
-                ? "Claim devnet prize"
-                : "Finish card"}
+            <button onClick={isBlank ? onClose : claim} className="button-primary w-full">
+              {isBlank ? "Close card" : "Claim devnet prize"}
             </button>
           )}
           {(phase === "settling" || phase === "claiming") && (

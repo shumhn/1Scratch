@@ -84,7 +84,7 @@ npx tsx scripts/verify_receipt.ts <owner-address> <card-id> [er-rpc-url]
 
 For a completed game and the SDK integration points, see [MagicBlock integration and transaction proof](INTEGRATION.md).
 
-The app's **Verify this card** panel links Solana buy/scratch, callback, and claim transactions for new cards, with ER history for older delegated cards. It recomputes the payout using stored randomness and the saved prize table. This arithmetic check and the accepted callback transaction do not independently verify the oracle's cryptographic proof.
+The app's **Verify this card** panel links Solana buy/scratch, callback, and winning-card claim transactions for new cards, with ER history for older delegated cards. Blank cards need no claim or finish transaction; they remain `Revealed` on-chain and can simply be closed in the UI. The panel recomputes the payout using stored randomness and the saved prize table. This arithmetic check and the accepted callback transaction do not independently verify the oracle's cryptographic proof.
 
 ## Deployment and project structure
 

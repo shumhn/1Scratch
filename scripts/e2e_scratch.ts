@@ -89,21 +89,29 @@ async function main() {
     `     ✅ REVEALED: ${formatMultiplier(mult)}  →  $${prize} of ${symbol}`
   );
 
-  // 3. Claim directly on Solana; no delegation or settlement step.
-  console.log("[3/3] claim_payout on Solana…");
-  const claimSig = await settleAndClaim(base, wallet, live, (p) =>
-    console.log("     phase:", p)
-  );
-  console.log("     claim tx:", claimSig.claimSignature.slice(0, 24) + "…");
-  const claimed = await fetchCard(base, live.pubkey);
-  if (!claimed || cardStateName(claimed) !== "claimed")
-    throw new Error("Card was not marked claimed on base layer");
-  const delta = (await tokenBalance()) - before;
-  if (prize > 0 && delta <= 0n)
-    throw new Error("Winning card did not increase the player's token balance");
-  if (prize === 0 && delta !== 0n)
-    throw new Error("Blank card unexpectedly changed the player's token balance");
-  console.log(`     verified roll ${roll}, token delta ${delta} base units, card claimed`);
+  // 3. Winners claim; a blank card needs no further transaction.
+  if (prize > 0) {
+    console.log("[3/3] claim_payout on Solana…");
+    const claimSig = await settleAndClaim(base, wallet, live, (p) =>
+      console.log("     phase:", p)
+    );
+    console.log("     claim tx:", claimSig.claimSignature.slice(0, 24) + "…");
+    const claimed = await fetchCard(base, live.pubkey);
+    if (!claimed || cardStateName(claimed) !== "claimed")
+      throw new Error("Card was not marked claimed on base layer");
+    const delta = (await tokenBalance()) - before;
+    if (delta <= 0n)
+      throw new Error("Winning card did not increase the player's token balance");
+    console.log(`     verified roll ${roll}, token delta ${delta} base units, card claimed`);
+  } else {
+    console.log("[3/3] blank card — close without a transaction");
+    const blank = await fetchCard(base, live.pubkey);
+    if (!blank || cardStateName(blank) !== "revealed")
+      throw new Error("Blank result was not saved on Solana");
+    if ((await tokenBalance()) !== before)
+      throw new Error("Blank card unexpectedly changed the player's token balance");
+    console.log(`     verified roll ${roll}, no payout or finish transaction`);
+  }
 
   console.log("\n🏆 E2E COMPLETE — base-layer MagicBlock VRF loop verified on devnet.\n");
 }

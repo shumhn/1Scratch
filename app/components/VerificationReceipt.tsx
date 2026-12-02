@@ -200,6 +200,9 @@ export default function VerificationReceipt({
               signature={baseTrace.claimSignature ?? receipt.claimSignature}
               base
             />
+            {outcome?.prizeUsdE6.toNumber() === 0 && !baseTrace.claimSignature && (
+              <p className="text-muted-foreground">No prize · no claim transaction needed.</p>
+            )}
           </div>
           {outcome && computed && (
             <div className="border-t border-border pt-2">
