@@ -183,7 +183,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
           const technicalDetail = programError ??
             (simulationError ? JSON.stringify(simulationError) : error.transactionError.message);
           const detail = /InsufficientFundsForFee|insufficient funds|attempt to debit an account/i.test(technicalDetail)
-            ? "Not enough devnet SOL for the network fee and delegation deposit. Add devnet SOL, then try again."
+            ? "Not enough devnet SOL for card-account rent, the VRF request, and network fees. Add devnet SOL, then try again."
             : simulationError === null && !logs.length
               ? "RPC preflight failed, but a fresh simulation passed. This looks temporary; try again."
               : technicalDetail;

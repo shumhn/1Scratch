@@ -16,7 +16,7 @@
 
 1. **Connect your wallet.** Open the game in a browser with Phantom or Solflare, using a wallet funded with devnet SOL and the app's devnet USDC.
 2. **Choose a stock ticker.** Every available ticker has the same entry cost and prize odds.
-3. **Buy and draw.** One wallet confirmation buys the card for 1 mock devnet USDC and requests MagicBlock VRF on Solana. Wallets without metadata for the mock mint may call the token “Unknown.” The card account locks about 0.00170 devnet SOL in rent; the base-layer VRF request costs about 0.00050 SOL, plus network fees. Wait for the VRF draw to finish.
+3. **Buy and draw.** One wallet confirmation buys the card for 1 mock devnet USDC and requests MagicBlock VRF on Solana. Wallets without metadata for the mock mint may call the token “Unknown.” The SOL balance change includes card-account rent and a 0.00050 SOL VRF request; network fees are separate and can include a wallet priority fee. The current rent amount is shown in your wallet. Wait for the VRF draw to finish.
 4. **Reveal your card.** Drag across the middle of the foil to uncover the tickers. The multiplier and prize appear after roughly 45% of the foil is cleared. **Reveal without scratching** is available once the draw is ready.
 5. **Match three.** Three copies of your chosen ticker signal a win. One or two matches do not pay a prize.
 6. **Claim, hold, or sell.** Claim winning tokens into your wallet, track their reference value in your portfolio, or sell them back to the devnet treasury. If the card has no prize, just close it; there is no finish transaction or extra network fee.

@@ -134,7 +134,7 @@ export async function buyAndRequestScratch(
     .instruction();
 
   const tx = new Transaction().add(
-    ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }),
+    ComputeBudgetProgram.setComputeUnitLimit({ units: 100_000 }),
     buyIx,
     scratchIx,
   );

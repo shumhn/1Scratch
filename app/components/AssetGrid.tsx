@@ -213,9 +213,9 @@ export default function AssetGrid({
         <p className="purchase-caption">
           Phantom may label the devnet USDC card charge “Unknown”.
           <br />
-          About 0.00170 devnet SOL funds the card account. The base-layer VRF request costs about 0.00050 SOL; network fees are separate.
+          The SOL balance change funds card-account rent and a 0.00050 SOL VRF request. Your wallet shows the current rent amount.
           <br />
-          Your wallet confirms the card purchase and VRF request together. Card-account rent stays locked until the card can be closed.
+          The separate network fee can include a wallet priority fee. Card-account rent stays locked until the card can be closed.
         </p>
         <a href="#odds" className="purchase-odds-link">
           View the prize odds <ArrowUpRight size={13} aria-hidden="true" />
